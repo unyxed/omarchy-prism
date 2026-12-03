@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "unyxed.prism",
   "name": "Prism Widgets",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "author": "unyxed",
   "license": "MIT",
   "description": "Glass desktop widgets with a frosted refractive look: oversized clock, CPU/RAM and GPU ring gauges, vinyl now-playing with album art, split month-grid calendar, and a fast reminders list. Theme-aware cards that turn into real glass with hyprglass.",
@@ -32,7 +32,6 @@
       ],
       "positions": {},
       "sizes": {},
-      "position": "top-left",
       "marginX": 58,
       "marginY": 24,
       "cardWidth": 288,
@@ -55,13 +54,6 @@
       "calendarStyle": "split"
     },
     "schema": [
-      {
-        "key": "position",
-        "type": "string",
-        "label": "Screen position",
-        "description": "top-left, top-center, top-right, middle-left, middle-right, bottom-left, bottom-center or bottom-right.",
-        "defaultValue": "top-left"
-      },
       {
         "key": "opacity",
         "type": "number",

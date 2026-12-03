@@ -35,8 +35,9 @@ Item {
     ? pushedSettings
     : (shell ? Settings.fromBarConfig(shell.barConfig, pluginId) : ({})))
 
-  // Called by the bar widget whenever its injected settings change. Idempotent,
-  // because one bar widget instance exists per monitor and each one pushes.
+  // Called by the bar widget whenever its injected settings change.
+  // Idempotent, because one bar widget instance exists per monitor and
+  // each one pushes.
   //
   // An empty push is not an answer. The bar host injects `settings` after the
   // widget is constructed, so the widget's first push can carry nothing.
@@ -47,6 +48,12 @@ Item {
     if (Object.keys(next).length === 0) return
     pushedSettings = next
   }
+
+  // True once the bar widget has pushed its injected settings. Before
+  // that the config is only the host snapshot/defaults, so the desktop
+  // holds its first paint until this flips — otherwise cards would map
+  // at default positions and jump when the real settings land.
+  readonly property bool settingsLive: pushedSettings !== null
 
   // Set by the popup while it is open, so sampling keeps running then.
   property bool panelViewing: false
@@ -61,11 +68,12 @@ Item {
   readonly property alias calendar: calendarService
 
   // Desktop interactions only re-emit here. Persisting happens in the bar
-  // widget, the only thing that writes shell.json. pinned=false asks the
-  // writer to remove the pin (rejoin the flow); screen scopes the pin to
-  // one monitor.
+  // widget, the only thing that writes shell.json. Every committed drop
+  // is a free pin; screen scopes the pin to one monitor.
   signal resizeCommitted(string id, real w, real h)
   signal positionCommitted(string id, real x, real y, bool pinned, string screen)
+  // Bulk first-paint placement: {id: {x, y}} written as one atomic write.
+  signal pinsMaterialized(var pins)
   signal todoToggleRequested(string id)
 
   SystemService {
@@ -96,6 +104,7 @@ Item {
 
   DesktopSurface {
     config: root.config
+    settingsReady: root.settingsLive
     system: systemService
     gpu: gpuService
     media: mediaService
@@ -106,6 +115,7 @@ Item {
 
     onResizeCommit: function (id, w, h) { root.resizeCommitted(id, w, h) }
     onMoveCommit: function (id, x, y, pinned, screen) { root.positionCommitted(id, x, y, pinned, screen) }
+    onPinsMaterialized: function (pins) { root.pinsMaterialized(pins) }
     onTodoToggled: function (id) { root.todoToggleRequested(id) }
   }
 }

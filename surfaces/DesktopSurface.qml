@@ -27,9 +27,9 @@ Item {
   signal resizePreview(string id, real w, real h)
   signal resizeCommit(string id, real w, real h)
   signal movePreview(string id, real dx, real dy)
-  // pinned=false means "rejoin the flow" (the position args are the flow
-  // slot, kept for the write path's symmetry). screen is the monitor the
-  // drop happened on, so pins can belong to one monitor only.
+  // Every committed drop is a free pin that persists: there is no flow to
+  // rejoin and no post-hoc relocation. screen scopes the pin to one
+  // monitor ("": applies everywhere).
   signal moveCommit(string id, real x, real y, bool pinned, string screen)
   signal todoToggled(string id)
 
@@ -107,7 +107,12 @@ Item {
   }
 
   function noteMetrics(id, w, h) {
+    // Loaders report 0x0 / 1px-high frames before the card paints. Recording
+    // those collapses the flow to the anchor for a frame (visible pile-up),
+    // so only real measurements update the layout.
+    if (!isFinite(w) || !isFinite(h) || w <= 1 || h <= 1) return
     if (widths[id] === w && heights[id] === h) return
+    root.lastMetricsMs = Date.now()
     var nextWidths = {}
     for (var k in widths) nextWidths[k] = widths[k]
     nextWidths[id] = w
@@ -129,23 +134,23 @@ Item {
     return entry
   }
 
-  // includeId: compute the flow as if that one card were unpinned — the
-  // "home slot" a drop can return to.
-  function flowEntries(includeId, screen) {
+  // includeId is gone: every card is free-placed, so the flow only ever
+  // positions cards that have no pin yet (freshly enabled ones). The flow
+  // anchor is fixed top-left; user placement is purely by dragging.
+  function flowEntries(screen) {
     var out = []
     var list = root.displayWidgets || []
     for (var i = 0; i < list.length; i++) {
       var id = list[i]
       if (id === "media" && config.hideMediaWhenIdle && media && !media.hasMedia) continue
-      var pin = root.pinnedFor(id, screen)
-      if (pin && id !== includeId) continue
+      if (root.pinnedFor(id, screen)) continue
       out.push({ id: id, w: root.flowWidth(id), h: root.flowHeight(id) })
     }
     return out
   }
 
-  function flowFor(screen, includeId) {
-    return Layout.flowPositions(config.position, root.flowEntries(includeId, screen),
+  function flowFor(screen) {
+    return Layout.flowPositions("top-left", root.flowEntries(screen),
       config.spacing, config.marginX, config.marginY,
       screen ? screen.width - root.reservedRightFor(screen) : 0,
       screen ? screen.height : 0)
@@ -231,26 +236,23 @@ Item {
 
   function commitCardMove(id, dx, dy, screen) {
     root.showCardMove(id, dx, dy, screen)
-    var raw = root.livePositions[id]
-    var card = { x: raw.x, y: raw.y, w: root.flowWidth(id), h: root.flowHeight(id) }
+    var card = { x: root.livePositions[id].x, y: root.livePositions[id].y,
+      w: root.flowWidth(id), h: root.flowHeight(id) }
     var screenName = screen ? String(screen.name) : ""
 
-    // Dropped back onto the flow slot the card would occupy when unpinned:
-    // rejoin the stack instead of pinning beside it. Clear the live
-    // override so the card falls to its flow binding immediately.
-    var home = root.flowFor(screen, id)[id]
-    if (home && Placement.rectsOverlap(card, home)) {
-      var cleared = {}
-      for (var lp in root.livePositions) if (lp !== id) cleared[lp] = root.livePositions[lp]
-      root.livePositions = cleared
-      root.moveCommit(id, home.x, home.y, false, screenName)
-      return
-    }
-
     // Free placement, minus overlaps: settle to the nearest spot that
-    // touches neither another card nor the screen edge.
+    // touches neither another card nor the screen edge. Every drop stays
+    // pinned exactly where it settles — nothing ever pulls a card back
+    // to the flow. The live preview is synced to the persisted spot so
+    // the write round-trip prunes it cleanly instead of the watchdog
+    // discarding a stale preview.
     var resolved = Placement.resolveDrop(card, root.otherRects(id, screen), root.screenBounds(screen))
-    root.moveCommit(id, Math.round(resolved.x), Math.round(resolved.y), true, screenName)
+    var final = { x: Math.round(resolved.x), y: Math.round(resolved.y) }
+    var next = {}
+    for (var lp in root.livePositions) next[lp] = root.livePositions[lp]
+    next[id] = final
+    root.livePositions = next
+    root.moveCommit(id, final.x, final.y, true, screenName)
   }
 
   function screenBounds(screen) {
@@ -320,6 +322,7 @@ Item {
   onConfigChanged: {
     root.pruneLive()
     root.refreshSurfaces()
+    root.checkFirstPaint()
   }
 
   function isVisible(id) {
@@ -425,7 +428,13 @@ Item {
   }
 
   onWidgetsChanged: root.refreshSurfaces()
-  onDisplayWidgetsChanged: root.refreshSurfaces()
+  onDisplayWidgetsChanged: {
+    root.refreshSurfaces()
+    // A card enabled while running arrives pin-less: pin its flow slot
+    // right away so it never lives in a shifting flow.
+    if (root.firstPaintDone) root.materializeMissingPins()
+    else root.checkFirstPaint()
+  }
   onTargetScreensChanged: root.refreshSurfaces()
   onLivePositionsChanged: if (!root.interacting && root.surfacesDirty) root.refreshSurfaces()
   onLiveSizesChanged: if (!root.interacting && root.surfacesDirty) root.refreshSurfaces()
@@ -434,55 +443,107 @@ Item {
     root.probeDocks()
   }
 
-  // Load hygiene: pins written for a different screen state (resolution
-  // change, a dock appearing, hand-edited shell.json, content growth) can
-  // boot straight into overlaps. A few seconds after start — once card
-  // heights are measured — every pinned card is resolved against its
-  // neighbours through the normal write path: the fix is durable and
-  // idempotent, so a clean layout writes nothing.
-  Timer {
-    id: hygieneTimer
-    interval: 3000
-    running: true
-    repeat: false
-    onTriggered: root.reconcileStalePins()
+  // First-paint gating: surfaces stay unmapped until every visible card
+  // has a real measurement (or an explicit resize), the dock probe has
+  // answered, and live settings have arrived from the bar widget. Cards
+  // then map once, at their final positions — no pile-up, no cascade,
+  // no post-start rewrite. Pins are never relocated after the fact: the
+  // only writer of new pins is an explicit user drop (or the one-time
+  // materialization of a freshly enabled card below).
+  property bool dockReady: false
+  property bool settingsReady: false
+  property bool firstPaintDone: false
+  // Last time any card reported a (real) measurement. First paint waits
+  // for these to go quiet, so placeholder first frames never size the flow.
+  property double lastMetricsMs: 0
+
+  function hasRealSize(id) {
+    var size = explicitSize(id)
+    if (size) return true
+    return widths[id] !== undefined && heights[id] !== undefined
+      && widths[id] > 1 && heights[id] > 1
   }
 
-  Timer {
-    id: hygieneRetry
-    interval: 1500
-    onTriggered: root.reconcileStalePins()
-  }
-
-  function reconcileStalePins() {
-    if (root.interacting) {
-      hygieneRetry.restart()
+  function checkFirstPaint() {
+    if (root.firstPaintDone) return
+    if (!root.settingsReady || !root.dockReady) return
+    var list = root.displayWidgets || []
+    for (var i = 0; i < list.length; i++) {
+      if (!root.isVisible(list[i])) continue
+      if (!root.hasRealSize(list[i])) return
+    }
+    // All measured — but a card's first frame is often chrome-only (empty
+    // column, unlaid-out flipper) that grows as content, fonts and sampler
+    // data arrive seconds later. Painting on that frame pins overlapping
+    // slots (verified live: two cards sharing one pin). Hold for a quiet
+    // window instead; the fallback timer below still bounds the wait.
+    if (Date.now() - root.lastMetricsMs < 800) {
+      if (!settleTimer.running) settleTimer.restart()
       return
     }
+    root.firstPaintDone = true
+    root.materializeMissingPins()
+  }
+
+  // Fires once measurements stop arriving: the layout has settled.
+  Timer {
+    id: settleTimer
+    interval: 800
+    repeat: false
+    onTriggered: root.checkFirstPaint()
+  }
+
+  // Freshly enabled cards have no pin yet: persist their flow slots in one
+  // atomic write as free pins (unscoped, so they apply on every monitor)
+  // instead of leaving them bound to a live flow that would shift under
+  // them as siblings measure. Runs once at first paint, and again for
+  // cards added later while running. Idempotent — cards that already have
+  // pins are never touched.
+  //
+  // One bulk write (not one per card): per-card writes interleave with the
+  // config round-trip, so a second pass would see a half-pinned set and
+  // reassign the remaining cards into the slots the first pass just
+  // vacated — verified live as two cards sharing one pin.
+  signal pinsMaterialized(var pins)
+
+  function materializeMissingPins() {
     var screens = root.targetScreens
-    for (var s = 0; s < screens.length; s++) {
-      var screen = screens[s]
-      var list = root.displayWidgets || []
-      var rects = ({})
-      var order = []
-      for (var i = 0; i < list.length; i++) {
-        var id = list[i]
-        if (!root.isVisible(id)) continue
-        var pos = root.positionFor(id, screen)
-        rects[id] = { x: pos.x, y: pos.y, w: root.flowWidth(id), h: root.flowHeight(id) }
-        order.push(id)
-      }
-      for (var k = 0; k < order.length; k++) {
-        var pid = order[k]
-        if (!root.pinnedFor(pid, screen)) continue
-        var others = []
-        for (var o = 0; o < order.length; o++)
-          if (order[o] !== pid) others.push(rects[order[o]])
-        var resolved = Placement.resolveDrop(rects[pid], others, root.screenBounds(screen))
-        if (Math.round(resolved.x) !== rects[pid].x || Math.round(resolved.y) !== rects[pid].y) {
-          rects[pid] = { x: Math.round(resolved.x), y: Math.round(resolved.y), w: rects[pid].w, h: rects[pid].h }
-          root.moveCommit(pid, Math.round(resolved.x), Math.round(resolved.y), true, String(screen.name))
-        }
+    if (screens.length === 0) return
+    var screen = screens[0]
+    var flow = root.flowFor(screen)
+    var list = root.displayWidgets || []
+    var pins = {}
+    var count = 0
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i]
+      if (!root.isVisible(id)) continue
+      if (config.positions && config.positions[id]) continue
+      var slot = flow[id]
+      if (!slot) continue
+      pins[id] = { x: Math.round(slot.x), y: Math.round(slot.y) }
+      count++
+    }
+    if (count > 0) root.pinsMaterialized(pins)
+  }
+
+  onSettingsReadyChanged: root.checkFirstPaint()
+  onWidthsChanged: root.checkFirstPaint()
+  onHeightsChanged: root.checkFirstPaint()
+
+  // Deadlock guard: if a card never reports a measurement (broken Loader,
+  // undecoded photo), the gate above would hide the desktop forever. After
+  // a few seconds, map whatever is ready at seed-based slots rather than
+  // show nothing. Normal startups measure in well under a second, so this
+  // never fires there.
+  Timer {
+    id: firstPaintFallback
+    interval: 6000
+    running: true
+    repeat: false
+    onTriggered: {
+      if (!root.firstPaintDone) {
+        root.firstPaintDone = true
+        root.materializeMissingPins()
       }
     }
   }
@@ -541,6 +602,10 @@ Item {
       }
     }
     root.dockReserve = out
+    // Answered (dock or no dock): the usable width is now final, so the
+    // first paint can be evaluated.
+    if (!root.dockReady) root.dockReady = true
+    root.checkFirstPaint()
   }
 
   Variants {
@@ -555,7 +620,7 @@ Item {
       readonly property var cardPosition: root.positionFor(widgetId, screenData)
 
       screen: screenData
-      visible: root.show && !remapGuard.remapping
+      visible: root.show && root.firstPaintDone && !remapGuard.remapping
       color: "transparent"
 
       WlrLayershell.namespace: "unyxed-prism"

@@ -110,6 +110,21 @@ Panel {
     write({ positions: positions })
   }
 
+  // Bulk first-paint placement: a single flow snapshot persisted as one
+  // atomic write, so concurrent passes can never interleave half-pinned
+  // sets into shared slots. Materialized pins are unscoped ("").
+  function writePins(pins) {
+    var positions = ({})
+    var current = config.positions ? config.positions : {}
+    for (var k in current) positions[k] = current[k]
+    for (var id in pins) {
+      var p = pins[id]
+      if (!p || !isFinite(Number(p.x)) || !isFinite(Number(p.y))) continue
+      positions[id] = { x: Math.round(p.x), y: Math.round(p.y) }
+    }
+    write({ positions: positions })
+  }
+
   // The bar host re-injects `settings` as soon as they change on disk. The
   // service's own snapshot updates a beat later, so the settings are pushed
   // there rather than read back — otherwise the desktop cards act on the
@@ -132,6 +147,7 @@ Panel {
       if (pinned) root.writePositions(id, x, y, screen)
       else root.removePosition(id)
     }
+    function onPinsMaterialized(pins) { root.writePins(pins) }
     function onTodoToggleRequested(id) { root.toggleTodo(id) }
   }
 
@@ -253,7 +269,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "◫"
+    text: ""
     foreground: root.active ? barForeground : Qt.darker(barForeground, 1.55)
     tooltipText: Sanitize.escapeMarkup(root.tooltipTextRaw, 120)
     onPressed: function (pressedButton) {
@@ -317,7 +333,6 @@ Panel {
           photos: root.config.photos
           photoError: root.photoError
           onWidgetToggled: function (id) { root.toggleWidget(id) }
-          onPositionPicked: function (position) { root.write({ position: position }) }
           onSettingChanged: function (key, value) { root.writeOne(key, value) }
           onFlagToggled: function (key) { root.writeOne(key, !root.config[key]) }
           onTodoToggled: function (id) { root.toggleTodo(id) }

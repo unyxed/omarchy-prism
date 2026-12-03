@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.0
+
+- Placement is now purely free-form: the Position anchor picker is gone
+  from the popup. Right-drag any card anywhere and it stays exactly where
+  dropped — drops always persist as pins, nothing ever pulls a card back
+  to a flow, and the post-startup pin relocation pass is removed
+- Cards appear at their saved spots from the first frame: surfaces stay
+  unmapped until real measurements, live settings and the dock probe have
+  all landed, plus a quiet window proving the sizes are final (cards often
+  report a chrome-only first frame before content arrives) — instead of
+  stacking at the anchor and cascading into place
+- Freshly enabled cards persist their initial slot as a pin immediately in
+  a single atomic write, so they never ride a shifting flow and concurrent
+  passes can never share one slot between two cards
+- Photo tiles finally persist their pins and sizes (`normalizePositions`
+  / `normalizeSizes` used to strip every `photo.<id>` entry on write)
+- Bar icon is now the 2×2 widgets grid instead of the abstract bisected
+  square
+- Popup sliders are drag-only: scrolling over a knob scrolls the settings
+  list instead of retuning the value (new `settings/PrismSlider.qml`)
+
 ## 0.11.1
 
 - Privacy fix (marketplace review): disabling the media/calendar widget

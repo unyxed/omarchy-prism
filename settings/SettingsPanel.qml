@@ -14,7 +14,6 @@ Column {
   property string photoError: ""
 
   signal widgetToggled(string id)
-  signal positionPicked(string position)
   signal settingChanged(string key, var value)
   signal flagToggled(string key)
   signal todoToggled(string id)
@@ -30,12 +29,6 @@ Column {
   readonly property color foreground: Color.popups.text
   readonly property color dim: Util.alpha(foreground, 0.6)
   readonly property string fontFamily: Style.font.family
-
-  readonly property var positions: [
-    "top-left", "top-center", "top-right",
-    "middle-left", "", "middle-right",
-    "bottom-left", "bottom-center", "bottom-right"
-  ]
 
   function widgetEnabled(id) {
     return root.config.widgets.indexOf(id) !== -1
@@ -190,82 +183,6 @@ Column {
       cursorShape: Qt.PointingHandCursor
       onClicked: root.installGlassRequested()
     }
-  }
-
-  // Pinned = dragged out of the flow at some point (a stored position).
-  // Only cards without a pin follow the Position anchor, so the picker
-  // must say so instead of appearing to do nothing.
-  readonly property int pinnedCount: {
-    var pins = root.config.positions || {}
-    var widgets = root.config.widgets || []
-    var photos = root.config.photos || []
-    var count = 0
-    for (var k in pins) {
-      if (widgets.indexOf(String(k)) !== -1) { count++; continue }
-      if (String(k).indexOf("photo.") === 0) {
-        var pid = String(k).substring(6)
-        for (var i = 0; i < photos.length; i++)
-          if (String(photos[i].id) === pid) { count++; break }
-      }
-    }
-    return count
-  }
-
-  SectionHeader {
-    title: "Position"
-    detail: root.config.position + (root.pinnedCount > 0 ? " · " + root.pinnedCount + " pinned" : "")
-  }
-  Spacer { width: parent.width }
-
-  Grid {
-    width: parent.width
-    columns: 3
-    spacing: Style.spacing.xs
-
-    readonly property real cell: (width - spacing * 2) / 3
-
-    Repeater {
-      model: root.positions
-
-      Item {
-        width: parent.cell
-        height: parent.cell
-
-        Rectangle {
-          anchors.fill: parent
-          visible: modelData !== ""
-          radius: Style.space(6)
-          color: modelData === root.config.position
-            ? Util.alpha(Color.accent, 0.28)
-            : Util.alpha(root.foreground, posArea.containsMouse ? 0.12 : 0.05)
-          border.width: Style.space(1)
-          border.color: modelData === root.config.position
-            ? Util.alpha(Color.accent, 0.9)
-            : Util.alpha(root.foreground, 0.15)
-
-          MouseArea {
-            id: posArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.positionPicked(modelData)
-          }
-        }
-      }
-    }
-  }
-
-  Text {
-    width: parent.width
-    textFormat: Text.PlainText
-    text: root.pinnedCount > 0
-      ? "Applies to unpinned cards only — " + root.pinnedCount + (root.pinnedCount === 1 ? " card is" : " cards are")
-      + " pinned by dragging. \"Reset positions and sizes\" (below) unpins everything."
-      : "All cards follow this anchor until you drag one free."
-    color: root.dim
-    font.family: root.fontFamily
-    font.pixelSize: Style.font.caption
-    wrapMode: Text.WordWrap
   }
 
   SectionHeader { title: "Appearance" }
@@ -558,7 +475,7 @@ Column {
   Text {
     width: parent.width
     textFormat: Text.PlainText
-    text: "Right-drag any card to place it freely on the desktop — left-clicks stay reserved for buttons, checkboxes and double-click-to-flip. Drag a corner to resize."
+    text: "Right-drag any card to place it freely anywhere on the desktop — it stays exactly where you drop it. Left-clicks stay reserved for buttons, checkboxes and double-click-to-flip. Drag a corner to resize."
     color: root.dim
     font.family: root.fontFamily
     font.pixelSize: Style.font.caption
@@ -568,7 +485,7 @@ Column {
   Toggle {
     width: parent.width
     label: "Reset positions and sizes"
-    description: "Cards dragged or resized return to the stack."
+    description: "Cards return to the default stack layout."
     checked: false
     foreground: root.foreground
     onClicked: root.resetLayoutRequested()
@@ -703,7 +620,7 @@ Column {
       }
     }
 
-    PanelSlider {
+    PrismSlider {
       width: parent.width
       minimum: sliderBlock.minimum
       maximum: sliderBlock.maximum
@@ -713,6 +630,9 @@ Column {
       trackColor: Util.alpha(Color.popups.text, 0.15)
       fillColor: Color.accent
       knobColor: Color.popups.text
+      borderColor: Color.popups.background
+      // Drag-only: hovering the knob and scrolling moves the popup list,
+      // never the value (see PrismSlider).
       onDraggingChanged: sliderBlock.dragging = dragging
       onMoved: function (value) {
         sliderBlock.current = value

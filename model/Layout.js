@@ -1,4 +1,6 @@
-// Stack & 2-column bento layout for the default (non-dragged) cards.
+// Stack & 2-column bento layout for cards that have no pin yet (freshly
+// enabled). The anchor is fixed top-left: user placement is purely by
+// dragging, and the slot is persisted as a free pin on first paint.
 function widgetName(id) {
   if (id === "clock") return "Clock"
   if (id === "system") return "System"
@@ -21,9 +23,10 @@ function widgetGlyph(id) {
   return "\uF111"
 }
 
-// Places non-dragged cards into 1 or 2 columns anchored at `position`, wrapping
-// to a second column when total height exceeds available vertical space or when
-// 4+ cards are active, matching desktop widget stacks.
+// Places pin-less cards into 1 or 2 columns from a fixed top-left origin,
+// wrapping to a second column when total height exceeds available vertical
+// space or when 4+ cards are active. Only used to place newly enabled
+// cards; every drop persists a free pin, so nothing here moves at runtime.
 function flowPositions(position, entries, spacing, marginX, marginY, screenW, screenH) {
   if (!entries || entries.length === 0) return {}
 

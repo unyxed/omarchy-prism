@@ -11,22 +11,23 @@ var WIDGET_PHOTOS = "photos"
 
 var KNOWN_WIDGETS = [WIDGET_CLOCK, WIDGET_SYSTEM, WIDGET_GPU, WIDGET_MEDIA, WIDGET_CALENDAR, WIDGET_TODO, WIDGET_PHOTOS]
 
-var POSITIONS = [
-  "top-left", "top-center", "top-right",
-  "middle-left", "middle-right",
-  "bottom-left", "bottom-center", "bottom-right"
-]
-
 var MEDIA_STYLES = ["cover", "poster", "vinyl", "lyrics"]
 var CLOCK_STYLES = ["hero", "glass", "minimal"]
 var SYSTEM_STYLES = ["rings", "bars"]
 var CALENDAR_STYLES = ["split", "month"]
 
+// Free-form placement: every card persists an (x, y) pin. There is no
+// anchor setting anymore — the initial cascade below is top-left fixed,
+// and `normalizePositions`/`normalizeSizes` must preserve per-photo pins
+// (`photo.<id>`), which share the same maps as widget ids.
+function isPhotoPinId(id) {
+  return typeof id === "string" && id.indexOf("photo.") === 0 && id.length > 6 && id.length <= 70
+}
+
 var DEFAULTS = {
   widgets: KNOWN_WIDGETS.slice(),
   positions: {},
   sizes: {},
-  position: "top-left",
   marginX: 58,
   marginY: 24,
   cardWidth: 288,
@@ -86,8 +87,11 @@ function normalizeWidgets(value) {
 function normalizeSizes(value) {
   if (!isPlainObject(value)) return {}
   var out = {}
-  for (var i = 0; i < KNOWN_WIDGETS.length; i++) {
-    var id = KNOWN_WIDGETS[i]
+  var ids = KNOWN_WIDGETS.slice()
+  for (var k in value)
+    if (isPhotoPinId(k) && ids.indexOf(k) === -1) ids.push(k)
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i]
     var entry = value[id]
     if (!isPlainObject(entry)) continue
     var w = clamp(entry.w, 120, 2000, 0)
@@ -100,8 +104,11 @@ function normalizeSizes(value) {
 function normalizePositions(value) {
   if (!isPlainObject(value)) return {}
   var out = {}
-  for (var i = 0; i < KNOWN_WIDGETS.length; i++) {
-    var id = KNOWN_WIDGETS[i]
+  var pids = KNOWN_WIDGETS.slice()
+  for (var k in value)
+    if (isPhotoPinId(k) && pids.indexOf(k) === -1) pids.push(k)
+  for (var i = 0; i < pids.length; i++) {
+    var id = pids[i]
     var entry = value[id]
     if (!isPlainObject(entry)) continue
     var x = Number(entry.x)
@@ -179,7 +186,8 @@ function normalize(raw) {
   out.widgets = normalizeWidgets(value.widgets !== undefined ? value.widgets : DEFAULTS.widgets)
   out.positions = normalizePositions(value.positions)
   out.sizes = normalizeSizes(value.sizes)
-  out.position = pickChoice(value.position, POSITIONS, DEFAULTS.position)
+  // Legacy `position` anchor (removed): ignored. Placement is free-form —
+  // every card persists its own pin.
   out.marginX = clamp(value.marginX, 0, 400, DEFAULTS.marginX)
   out.marginY = clamp(value.marginY, 0, 400, DEFAULTS.marginY)
   out.cardWidth = clamp(value.cardWidth, 120, 900, DEFAULTS.cardWidth)

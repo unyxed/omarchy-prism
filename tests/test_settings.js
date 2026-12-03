@@ -43,6 +43,17 @@ n = S.normalize({ positions: { system: { x: 100, y: 200, screen: "HDMI-A-1" }, g
 assert(n.positions.system.screen === "HDMI-A-1", "per-monitor pin screen kept");
 assert(n.positions.gpu.screen === undefined, "empty screen field treated as legacy (applies everywhere)");
 
+n = S.normalize({ positions: { "photo.abc123": { x: 300, y: 400, screen: "HDMI-A-1" }, "photo.bad": { x: "no", y: 1 } } });
+assert(n.positions["photo.abc123"] && n.positions["photo.abc123"].x === 300, "photo tile pins persist");
+assert(!n.positions["photo.bad"], "bad photo pins dropped");
+
+n = S.normalize({ sizes: { "photo.abc123": { w: 200, h: 150 }, system: { w: 300, h: 200 } } });
+assert(n.sizes["photo.abc123"] && n.sizes["photo.abc123"].w === 200, "photo tile sizes persist");
+assert(n.sizes.system.w === 300, "widget sizes still persist");
+
+n = S.normalize({ position: "bottom-right", opacity: 0.5 });
+assert(n.position === undefined && n.opacity === 0.5, "legacy position anchor ignored, rest intact");
+
 n = S.normalize({ mediaStyle: "lyrics", clockStyle: "glass", systemStyle: "bars", calendarStyle: "month" });
 assert(n.mediaStyle === "lyrics" && n.clockStyle === "glass" && n.systemStyle === "bars" && n.calendarStyle === "month", "valid styles pass through");
 

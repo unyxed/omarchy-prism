@@ -26,12 +26,13 @@ compositor plugin installed.
 - **Flippable calendar** — double-click to flip it over: live agenda from
   your Google Calendar feeds, with refresh button
 - **Flippable system card** — double-click for per-thread load detail
-- **Free placement, overlap-free** — right-drag any card anywhere; a drop
-  settles to the nearest spot that touches no other card, and dropping a
-  card back on its stack slot rejoins the auto-flow. Drags stay clear of a
-  right-edge floating dock when one is running. Pins are per-monitor, and
-  stale overlaps fix themselves at startup. Reset positions & sizes
-  unpins everything.
+- **Free placement that stays put** — right-drag any card anywhere; a drop
+  settles to the nearest spot that touches no other card, persists
+  immediately, and is never moved again by the plugin — no snap-back,
+  no startup reshuffle. Cards appear at their saved spots from the first
+  frame. Drags stay clear of a right-edge floating dock when one is
+  running. Pins are per-monitor. "Reset positions and sizes" returns
+  everything to the default stack.
 - **Photo widgets** — add your own pictures as photo tiles
 - **Album art** fetched safely (bounded download, magic-byte verified)
 - **Right-drag to move, corner-drag to resize** — positions persist
@@ -60,7 +61,7 @@ Click the `◫` bar icon for the settings popup:
 - **Widgets** — toggle each card on/off
 - **Widget Styles** — switch Music / Clock / System & GPU / Calendar styles
 - **Glass** — install hyprglass, or tune background opacity
-- **Position / Appearance** — stack corner, width, gaps, corner radius
+- **Position / Appearance** — width, gaps, corner radius
 - **Reminders** — toggle items, add new ones
 - **Layout** — reset dragged positions and sizes
 
