@@ -41,6 +41,7 @@ var DEFAULTS = {
   showLabels: false,
   hideMediaWhenIdle: false,
   preferredPlayer: "",
+  lyricsLookups: false,
   todoRows: 5,
   todos: [],
   photos: [],
@@ -200,6 +201,10 @@ function normalize(raw) {
   out.showDate = value.showDate === undefined ? DEFAULTS.showDate : !!value.showDate
   out.showLabels = value.showLabels === undefined ? DEFAULTS.showLabels : !!value.showLabels
   out.hideMediaWhenIdle = value.hideMediaWhenIdle === undefined ? DEFAULTS.hideMediaWhenIdle : !!value.hideMediaWhenIdle
+  // Independent opt-in for lyrics lookups (default off): enabling it lets
+  // the media service send artist/title/album to the LRCLIB lyrics API.
+  // The media widget alone must never cause that transfer.
+  out.lyricsLookups = value.lyricsLookups === undefined ? DEFAULTS.lyricsLookups : !!value.lyricsLookups
   out.preferredPlayer = typeof value.preferredPlayer === "string" ? value.preferredPlayer.substring(0, 64) : ""
   out.todoRows = clamp(value.todoRows, 1, 20, DEFAULTS.todoRows)
   out.todos = normalizeTodos(value.todos !== undefined ? value.todos : DEFAULTS.todos)

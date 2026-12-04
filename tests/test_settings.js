@@ -60,4 +60,11 @@ assert(n.mediaStyle === "lyrics" && n.clockStyle === "glass" && n.systemStyle ==
 n = S.normalize({ mediaStyle: "cinema", clockStyle: "", systemStyle: null, calendarStyle: "week" });
 assert(n.mediaStyle === S.DEFAULTS.mediaStyle && n.clockStyle === S.DEFAULTS.clockStyle && n.systemStyle === S.DEFAULTS.systemStyle && n.calendarStyle === S.DEFAULTS.calendarStyle, "unknown styles fall back to defaults");
 
+n = S.normalize({});
+assert(n.lyricsLookups === false, "lyrics lookups default off (explicit opt-in)");
+n = S.normalize({ lyricsLookups: true });
+assert(n.lyricsLookups === true, "lyrics opt-in persists when enabled");
+n = S.normalize({ lyricsLookups: 1 });
+assert(n.lyricsLookups === true, "lyrics opt-in coerced to boolean");
+
 console.log("All settings tests passed.");

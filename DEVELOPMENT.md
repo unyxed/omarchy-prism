@@ -78,7 +78,9 @@ Service.qml ──owns──▶ samplers + DesktopSurface ─┘
   Progress ticks 1/s while playing. Controls call `togglePlaying/next/previous`
   gated on `canControl`/`canGo*`.
 - **Lyrics:** per-track MPRIS change triggers a debounced `scripts/prism-lyrics`
-  fetch (LRClrc, 8s timeout, 64 KiB cap, validated JSON). `model/Lyrics.js`
+  fetch (LRClrc, 8s timeout, 64 KiB cap, validated JSON) — but only when the
+  independent `lyricsLookups` opt-in is on AND the media widget is enabled.
+  `model/Lyrics.js` parses LRC (`[{t, text}]`, bounded, control-stripped)
   parses LRC (`[{t, text}]`, bounded, control-stripped) and resolves the
   current line from playback position. Synced lines render in an auto-following
   `ListView`; untimed lyrics render as scrollable text.
@@ -177,8 +179,10 @@ Caveats that have bitten before — read before debugging:
 - Background network triggers (lyrics, agenda fetches) are gated on their
   widget being *enabled*, never on service-active or popup-open: a disabled
   widget must cause zero outbound requests and retain zero fetched data.
-  Disabling clears state, kills in-flight requests, and late completions
-  are dropped by key+gate checks. Same rule for any future fetcher.
+  Lyrics additionally require the independent `lyricsLookups` opt-in — the
+  media widget alone never sends track metadata anywhere. Disabling clears
+  state, kills in-flight requests, and late completions are dropped by
+  key+gate checks. Same rule for any future fetcher.
 - Keep tests green: every shared sink for dynamic text needs a regression test.
 
 ## 7. i18n

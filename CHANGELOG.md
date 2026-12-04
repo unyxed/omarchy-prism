@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1
+
+- Privacy fix (marketplace review): lyrics lookups are now an independent
+  opt-in (`lyricsLookups`, off by default). Track artist/title/album used
+  to be sent to the LRCLIB lyrics API whenever the media widget was
+  enabled; now nothing leaves the machine unless the toggle is on, and
+  untoggling it (or the widget) discards everything fetched. The README
+  discloses the transfer, and the lyrics views show an enable hint instead
+  of a perpetual "searching" state while it is off
+
 ## 0.12.0
 
 - Placement is now purely free-form: the Position anchor picker is gone

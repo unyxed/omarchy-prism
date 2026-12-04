@@ -17,6 +17,9 @@ GlassCard {
   property var media: null
   property string mediaStyle: "cover"
   property bool flipped: false
+  // Independent lyrics opt-in (popup toggle). When off, no track metadata
+  // ever leaves the machine and the lyrics views show an enable hint.
+  property bool lyricsLookups: false
 
 
   onDoubleClicked: root.flipped = !root.flipped
@@ -508,10 +511,24 @@ GlassCard {
     // card never resizes when lyrics arrive)
     Text {
       width: parent.width
-      visible: !root.hasMedia || root.lyricsState === "" || root.lyricsState === "loading"
+      visible: (!root.hasMedia || root.lyricsState === "" || root.lyricsState === "loading") && (root.lyricsLookups || !root.hasMedia)
       height: visible ? Style.space(150) : 0
       textFormat: Text.PlainText
       text: !root.hasMedia ? root.strings.t("media.idle") : root.strings.t("media.searching")
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+      horizontalAlignment: Text.AlignHCenter
+      verticalAlignment: Text.AlignVCenter
+      wrapMode: Text.WordWrap
+    }
+
+    Text {
+      width: parent.width
+      visible: root.hasMedia && !root.lyricsLookups
+      height: visible ? Style.space(150) : 0
+      textFormat: Text.PlainText
+      text: root.strings.t("media.lookupsOff")
       color: root.dim
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
@@ -711,10 +728,24 @@ GlassCard {
           // resizes when lyrics arrive mid-session.
           Text {
             width: parent.width
-            visible: !root.hasMedia || root.lyricsState === "" || root.lyricsState === "loading"
+            visible: (!root.hasMedia || root.lyricsState === "" || root.lyricsState === "loading") && (root.lyricsLookups || !root.hasMedia)
             height: visible ? flipper.bodyH : 0
             textFormat: Text.PlainText
             text: !root.hasMedia ? root.strings.t("media.idle") : root.strings.t("media.searching")
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+          }
+
+          Text {
+            width: parent.width
+            visible: root.hasMedia && !root.lyricsLookups
+            height: visible ? flipper.bodyH : 0
+            textFormat: Text.PlainText
+            text: root.strings.t("media.lookupsOff")
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption

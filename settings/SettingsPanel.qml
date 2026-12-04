@@ -113,6 +113,15 @@ Column {
     onPicked: function (v) { root.settingChanged("mediaStyle", v) }
   }
 
+  Toggle {
+    width: parent.width
+    label: "Lyrics lookups"
+    description: "Off by default. When on, each track's artist, title, album and duration are sent to the LRCLIB lyrics API (lrclib.net) to fetch lyrics."
+    checked: root.config.lyricsLookups === true
+    foreground: root.foreground
+    onClicked: root.flagToggled("lyricsLookups")
+  }
+
   StyleRow {
     label: "Clock"
     selected: root.config.clockStyle

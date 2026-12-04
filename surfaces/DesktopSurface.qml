@@ -375,6 +375,8 @@ Item {
       item.showDate = Qt.binding(function () { return root.config.showDate })
     if ("mediaStyle" in item)
       item.mediaStyle = Qt.binding(function () { return root.config.mediaStyle })
+    if ("lyricsLookups" in item)
+      item.lyricsLookups = Qt.binding(function () { return root.config.lyricsLookups === true })
     if ("clockStyle" in item)
       item.clockStyle = Qt.binding(function () { return root.config.clockStyle })
     if ("systemStyle" in item)

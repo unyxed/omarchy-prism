@@ -84,15 +84,26 @@ by Omarchy; dragged positions and todos live inside that entry.
 
 None required. Optional integrations, all local:
 
-| Integration | Used for | If missing |
+| Integration | Used for | If missing / off |
 |---|---|---|
 | MPRIS player | Music card metadata + controls | Card shows “Nothing playing” |
 | hyprglass | Glass refraction | Frosted translucent cards |
 | `~/.config/omarchy/calendars.json` | Calendar feed names | Date grid still renders |
 
-No network calls are made except cover-art downloads (bounded, verified —
-see DEVELOPMENT.md). No executables ship besides the `scripts/prism-art`
-fetcher helper.
+Network calls are strictly opt-in or content-driven, never background
+telemetry:
+
+- **Cover art** (on by default): the music card downloads the image URL
+  your player advertises (bounded size, magic-byte verified — see
+  DEVELOPMENT.md).
+- **Lyrics** (off by default): only when you enable *Lyrics lookups* in the
+  popup, each track's artist, title, album and duration are sent to the
+  LRCLIB lyrics API (`https://lrclib.net`) to fetch synced/plain lyrics.
+  Nothing is sent while the toggle is off, and turning it off discards
+  everything fetched so far.
+
+No executables ship besides the `scripts/prism-art` (cover art) and
+`scripts/prism-lyrics` (lyrics lookup) fetcher helpers.
 
 ## License
 

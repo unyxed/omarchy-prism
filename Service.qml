@@ -93,7 +93,10 @@ Item {
     active: root.config.widgets.indexOf("media") !== -1 || root.panelViewing
     intervalMs: root.effectiveIntervalMs
     preferredPlayer: root.config.preferredPlayer
-    lyricsAllowed: root.config.widgets.indexOf("media") !== -1
+    // Independent opt-in: lyrics lookups send track metadata to LRCLIB, so
+    // they need the media widget enabled AND the explicit lyricsLookups
+    // setting. Untoggling either wipes everything already fetched.
+    lyricsAllowed: (root.config.widgets.indexOf("media") !== -1) && root.config.lyricsLookups === true
   }
 
   CalendarService {

@@ -10,7 +10,10 @@
   "media.searching": "Searching lyrics…",
   "media.nolyrics": "No lyrics found for this track",
   "media.instrumental": "Instrumental ♪",
-  "calendar.feeds": { "one": "%1 calendar", "other": "%1 calendars" },
+  "calendar.feeds": {
+    "one": "%1 calendar",
+    "other": "%1 calendars"
+  },
   "calendar.upcoming": "Upcoming",
   "calendar.searching": "Loading events…",
   "calendar.nothing": "No upcoming events",
@@ -18,5 +21,6 @@
   "calendar.allday": "All day",
   "calendar.today": "Today",
   "calendar.tomorrow": "Tomorrow",
-  "todo.empty": "No reminders yet. Add your first below."
+  "todo.empty": "No reminders yet. Add your first below.",
+  "media.lookupsOff": "Lyrics lookups are off — enable them in the Prism popup to fetch lyrics (sends track info to lrclib.net)"
 }

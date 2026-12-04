@@ -130,11 +130,12 @@ Item {
   // ---- Lyrics (LRClrc, fetched per track, cached per track key) ------------
   // States: "" (nothing requested yet), "loading", "ready", "none".
   //
-  // Privacy gate: lyricsAllowed is true only while the media widget itself
-  // is enabled. Track changes, the debounce timer and late completions all
-  // check it, and disabling clears everything already fetched — so a
-  // disabled widget can never cause an outbound metadata request, and
-  // nothing fetched earlier is retained.
+  // Privacy gate: lyricsAllowed is true only while the media widget
+  // itself is enabled AND the independent lyricsLookups opt-in is on.
+  // Track changes, the debounce timer and late completions all check it,
+  // and untoggling either clears everything already fetched — so a
+  // disabled widget or a declined opt-in can never cause an outbound
+  // metadata request, and nothing fetched earlier is retained.
   property bool lyricsAllowed: false
   property string lyricsState: ""
   property string lyricsKey: ""
